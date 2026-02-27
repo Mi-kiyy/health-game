@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>健康改善アドベンチャー - 7Days</title>
+    <style>
+        body { font-family: "Meiryo", "メイリオ", sans-serif; margin: 0; padding: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; overflow: hidden; perspective: 1000px; }
+
+        /* --- 【削除用】デバッグUIのスタイル --- */
+        #debug-menu { position: fixed; top: 0; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); padding: 10px 20px; border-radius: 0 0 15px 15px; z-index: 2000; display: flex; gap: 10px; align-items: center; border: 1px solid #ff0000; }
+        #debug-menu label { color: #fff; font-size: 12px; font-weight: bold; }
+        .debug-btn { background: #d32f2f; color: #fff; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 12px; }
+        /* ---------------------------------- */
+
+        #bg-layer-1, #bg-layer-2 { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; transition: opacity 0.8s ease-in-out; background-size: cover; background-position: center; background-repeat: no-repeat; }
+        #bg-layer-1 { opacity: 1; }
+        #bg-layer-2 { opacity: 0; }
+
+        #flash-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; opacity: 0; transition: opacity 0.3s; }
+        .flash-red { background: rgba(255, 0, 0, 0.7); animation: flashAnim 0.8s ease-out; }
+        .flash-energy { background: rgba(255, 215, 0, 0.6); animation: energyFlash 1s ease-out; }
+        @keyframes flashAnim { 0% { opacity: 1; } 100% { opacity: 0; } }
+        @keyframes energyFlash { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.8; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1); } }
+        .shake-screen { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-10px, 0, 0); } 20%, 80% { transform: translate3d(10px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-20px, 10px, 0); } 40%, 60% { transform: translate3d(20px, -10px, 0); } }
+
+        #item-ui { position: fixed; top: 30px; left: 30px; background: rgba(255,255,255,0.95); padding: 15px; border-radius: 20px; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,0.4); z-index: 100; animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+        .item-label { font-size: 14px; font-weight: bold; color: #555; margin-bottom: 10px; border-bottom: 2px solid #ddd; padding-bottom: 5px; }
+        .item-btn { font-size: 30px; background: #fffde7; border: 3px solid #fbc02d; border-radius: 15px; padding: 10px 20px; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 10px rgba(251, 192, 45, 0.4); display: flex; flex-direction: column; align-items: center; }
+        .item-btn:hover { background: #fff59d; transform: scale(1.1) rotate(-5deg); box-shadow: 0 6px 15px rgba(251, 192, 45, 0.6); }
+        .item-btn:active { transform: scale(0.9); }
+        .item-btn small { font-size: 12px; color: #d32f2f; font-weight: bold; margin-top: 5px; }
+
+        #status-ui { position: fixed; top: 30px; right: 30px; background: rgba(255,255,255,0.95); padding: 25px; border-radius: 20px; width: 300px; z-index: 100; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+        #clock-display { font-size: 26px; font-weight: bold; color: #2c3e50; text-align: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 3px dashed #ccc; }
+        .status-label { font-size: 16px; font-weight: bold; margin-bottom: 5px; display: block; color: #333; }
+        .bar-bg { background: #e0e0e0; height: 22px; border-radius: 11px; overflow: hidden; margin-bottom: 15px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.2); }
+        .bar-fill { height: 100%; transition: width 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55); } 
+        .health-color { background: linear-gradient(90deg, #2ecc71, #27ae60); }
+        .sleep-color { background: linear-gradient(90deg, #3498db, #2980b9); }
+
+        #trivia-ui { position: fixed; bottom: 30px; right: 30px; background: rgba(255, 243, 224, 0.95); border-left: 6px solid #ff9800; padding: 20px; border-radius: 15px; width: 300px; z-index: 100; box-shadow: 0 6px 20px rgba(0,0,0,0.4); animation: slideInRight 0.5s forwards; }
+        @keyframes slideInRight { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .trivia-title { font-size: 18px; font-weight: bold; color: #e65100; margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
+        #trivia-text { font-size: 15px; color: #4e342e; line-height: 1.6; font-weight: bold; }
+
+        .game-panel { background: rgba(255,255,255,0.95); width: 90%; max-width: 800px; max-height: 90vh; border-radius: 25px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); text-align: center; overflow-y: auto; z-index: 10; position: relative; transition: 0.3s; }
+        .scene-enter { animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn { 0% { opacity: 0; transform: scale(0.8) translateY(50px) rotateX(-20deg); } 100% { opacity: 1; transform: scale(1) translateY(0) rotateX(0deg); } }
+        
+        #text-area { padding: 40px 40px 10px; font-size: 24px; line-height: 1.7; color: #1a1a1a; min-height: 120px; font-weight: bold; }
+        #button-area { padding: 20px 40px 40px; display: flex; flex-direction: column; gap: 15px; align-items: center; }
+        
+        button { width: 100%; max-width: 600px; padding: 18px 25px; font-size: 20px; font-weight: bold; color: #2e7d32; background: #fff; border: 3px solid #2e7d32; border-radius: 15px; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 0 #2e7d32; }
+        button:hover { background: #e8f5e9; transform: translateY(-4px); box-shadow: 0 8px 0 #1b5e20; }
+        button:active { transform: translateY(4px); box-shadow: 0 0 0 #1b5e20; }
+
+        .floating-num { position: fixed; font-size: 40px; font-weight: bold; z-index: 1000; pointer-events: none; animation: floatUpFade 1.2s ease-out forwards; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        @keyframes floatUpFade { 0% { opacity: 1; transform: translateY(0) scale(0.5); } 20% { transform: translateY(-20px) scale(1.5); } 100% { opacity: 0; transform: translateY(-100px) scale(1); } }
+        .num-plus { color: #00e676; }
+        .num-minus { color: #ff1744; }
+
+        .form-input { width: 100%; max-width: 400px; padding: 15px; font-size: 22px; border: 2px solid #ddd; border-radius: 12px; text-align: center; margin-bottom: 20px; margin-top: 15px; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+    <div id="debug-menu">
+        <label>開発用スキップ：</label>
+        <button class="debug-btn" onclick="debugSkip(1)">1日目</button>
+        <button class="debug-btn" onclick="debugSkip(3)">3日目</button>
+        <button class="debug-btn" onclick="debugSkip(5)">5日目</button>
+        <button class="debug-btn" onclick="debugSkip(7)">7日目</button>
+    </div>
+
+    <div id="bg-layer-1"></div>
+    <div id="bg-layer-2"></div>
+    <div id="flash-layer"></div>
+
+    <div id="item-ui">
+        <div class="item-label">お助けアイテム</div>
+        <div id="energy-btn" class="item-btn" onclick="useEnergyDrink()">
+            🥫 エナドリ
+            <small>※1回のみ</small>
+        </div>
+    </div>
+
+    <div id="status-ui">
+        <div id="clock-display">1日目 00:00</div>
+        <span class="status-label">健康度</span>
+        <div class="bar-bg"><div id="health-bar" class="bar-fill health-color" style="width: 50%;"></div></div>
+        <span class="status-label">睡眠</span>
+        <div class="bar-bg"><div id="sleep-bar" class="bar-fill sleep-color" style="width: 40%;"></div></div>
+    </div>
+
+    <div id="trivia-ui">
+        <div class="trivia-title">💡 健康・睡眠の豆知識</div>
+        <div id="trivia-text">ここに豆知識が表示されます。</div>
+    </div>
+
+    <div class="game-panel" id="main-panel">
+        <div id="text-area"></div>
+        <div id="button-area"></div>
+    </div>
+
+    <script>
+        let health = 50, sleep = 40;
+        let day = "1日目", time = "00:00";
+        let hasEnergyDrink = true;
+        let tagCounts = { healthy: 0, unhealthy: 0, active: 0, chill: 0 };
+        let currentBgLayer = 1; 
+
+        const backgrounds = {
+            "room_m": "url('./Gemini_Generated_Image_9n3m5f9n3m5f9n3m.jpg')",
+            "room_n": "url('./Gemini_Generated_Image_x93a34x93a34x93a.jpg')",
+            "yard": "url('./Gemini_Generated_Image_2a4gma2a4gma2a4g.jpg')",
+            "class": "url('./Gemini_Generated_Image_ugcbd4ugcbd4ugcb.jpg')",
+            "commute": "url('./Gemini_Generated_Image_od1fchod1fchod1f.jpg')",
+            "panic": "repeating-conic-gradient(from 0deg, #6a040f 0deg 10deg, #370617 10deg 20deg)"
+        };
+
+        const triviaList = [
+            "睡眠不足が続くと、食欲を増進させるホルモンが増え、太りやすくなってしまいます！",
+            "寝る直前のスマホのブルーライトは、脳を「昼間だ」と錯覚させます。",
+            "エナジードリンクは「元気の前借り」。後でどっと疲れが押し寄せます。",
+            "休日に「寝だめ」をしても、実は平日の睡眠負債は完全にリセットされません。",
+            "朝起きて太陽の光を浴びると、体内時計がリセットされ夜眠りやすくなります。",
+            "適度な運動は深い睡眠を増やしますが、寝る直前の激しい運動は逆効果です。"
+        ];
+
+        const story = {
+            "intro": { bg: "room_m", text: "7日間の健康改善シミュレーションへようこそ！<br>月曜から日曜までの1週間を乗り切りましょう。", 
+                choices: [{ text: "シミュレーションを開始する", next: "d1_m" }] },
+
+            "d1_m": { bg: "room_m", day: "1日目(月)", time: "07:00", text: "【朝】1週間の始まりです！", 
+                choices: [
+                    { text: "シャワーを浴びてスッキリする", next: "d1_a", h: 5, s: -5, setT: "07:30", tag: "active" },
+                    { text: "朝食をしっかり食べる", next: "d1_a", h: 10, s: 0, setT: "07:30", tag: "healthy" },
+                    { text: "ギリギリまで二度寝する", next: "d1_a", h: -5, s: 10, setT: "08:15", tag: "unhealthy" }
+                ]},
+            "d1_a": { bg: "class", time: "12:30", text: "【昼】お昼休み。午後の授業に向けてどう過ごす？", 
+                choices: [
+                    { text: "友達と外で軽く運動する", next: "d1_e", h: 10, s: -5, setT: "12:30", tag: "active" },
+                    { text: "教室で仮眠をとる", next: "d1_e", h: 5, s: 15, setT: "12:30", tag: "healthy" },
+                    { text: "スマホゲームに熱中する", next: "d1_e", h: -5, s: -5, setT: "12:30", tag: "unhealthy" }
+                ]},
+            "d1_e": { bg: "yard", time: "16:00", text: "【夕】放課後です。", 
+                choices: [
+                    { text: "部活・習い事で汗を流す", next: "d1_n", h: 20, s: -15, setT: "18:00", tag: "active" },
+                    { text: "図書館で少し勉強する", next: "d1_n", h: 0, s: -5, setT: "17:30", tag: "chill" },
+                    { text: "寄り道してジャンクフードを食べる", next: "d1_n", h: -10, s: 0, setT: "18:00", tag: "unhealthy" }
+                ]},
+            "d1_n": { bg: "room_n", time: "22:00", text: "【夜】明日に備える時間です。", 
+                choices: [
+                    { text: "早めに就寝する", next: "d2_m", h: 10, s: 20, setT: "22:30", tag: "healthy" },
+                    { text: "お風呂でゆっくり半身浴", next: "d2_m", h: 15, s: 10, setT: "23:00", tag: "healthy" },
+                    { text: "SNSをダラダラ見て夜更かし", next: "d2_over", h: -10, s: -20, setT: "02:00", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "d2_over": { bg: "panic", day: "2日目(火)", time: "09:00", text: "<span style='color:red;'>【大寝坊！】昨日の夜更かしのせいで、アラームに気づきませんでした…。</span>", 
+                choices: [
+                    { text: "全力疾走で学校へ向かう", next: "d2_a", h: -20, s: -10, setT: "09:30", tag: "active" },
+                    { text: "諦めてゆっくり準備する", next: "d2_a", h: -5, s: 5, setT: "10:00", tag: "unhealthy" },
+                    { text: "親に泣きついて車で送ってもらう", next: "d2_a", h: -5, s: -5, setT: "09:30", tag: "chill" }
+                ]},
+            "d2_m": { bg: "room_m", day: "2日目(火)", time: "07:00", text: "【朝】無事に起床しました。", 
+                choices: [
+                    { text: "余裕を持って通学する", next: "d2_a", h: 5, s: 0, setT: "07:30", tag: "healthy" },
+                    { text: "音楽を聴きながら気分を上げる", next: "d2_a", h: 5, s: 0, setT: "07:30", tag: "chill" },
+                    { text: "朝からガッツリご飯を食べる", next: "d2_a", h: 10, s: -5, setT: "07:30", tag: "healthy" }
+                ]},
+            "d2_a": { bg: "yard", time: "12:30", text: "【昼】今日の午後は体育で持久走です！", 
+                choices: [
+                    { text: "自己ベストを目指して全力で走る", next: "d2_e", h: 30, s: -20, setT: "12:30", tag: "active" },
+                    { text: "自分のペースで完走する", next: "d2_e", h: 15, s: -10, setT: "12:30", tag: "healthy" },
+                    { text: "適当に手を抜いて走る", next: "d2_e", h: 0, s: 0, setT: "12:30", tag: "chill" }
+                ]},
+            "d2_e": { bg: "commute", time: "16:00", text: "【夕】体育の疲れが残っています…", 
+                choices: [
+                    { text: "甘いものを食べて回復！", next: "d2_n", h: 5, s: -5, setT: "16:30", tag: "chill" },
+                    { text: "まっすぐ帰って休む", next: "d2_n", h: 10, s: 10, setT: "16:30", tag: "healthy" },
+                    { text: "気合でそのまま遊びに行く", next: "d2_n", h: -10, s: -15, setT: "18:00", tag: "active" }
+                ]},
+            "d2_n": { bg: "room_n", time: "21:30", text: "【夜】疲れた体をどうケアする？", 
+                choices: [
+                    { text: "念入りにストレッチして寝る", next: "d3_m", h: 15, s: 15, setT: "22:30", tag: "healthy" },
+                    { text: "何もせず倒れるように寝る", next: "d3_m", h: -5, s: 20, setT: "22:00", tag: "unhealthy" },
+                    { text: "疲れを紛らわすため深夜アニメを見る", next: "d3_over", h: -15, s: -25, setT: "02:30", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "d3_over": { bg: "panic", day: "3日目(水)", time: "09:00", text: "<span style='color:red;'>【大寝坊！】週の半ばで疲れが溜まり、完全に寝過ごしました！</span>", 
+                choices: [
+                    { text: "大慌てで家を飛び出す", next: "d3_a", h: -20, s: -10, setT: "09:30", tag: "active" },
+                    { text: "もはや堂々と遅刻する", next: "d3_a", h: -10, s: 5, setT: "10:30", tag: "unhealthy" },
+                    { text: "言い訳を考えながら向かう", next: "d3_a", h: -5, s: -5, setT: "09:45", tag: "chill" }
+                ]},
+            "d3_m": { bg: "room_m", day: "3日目(水)", time: "07:00", text: "【朝】週の真ん中、水曜日です。", 
+                choices: [
+                    { text: "気合を入れて起きる！", next: "d3_a", h: 5, s: -5, setT: "07:30", tag: "active" },
+                    { text: "温かいお茶を飲んでリラックス", next: "d3_a", h: 10, s: 0, setT: "07:30", tag: "chill" },
+                    { text: "布団の中で10分粘る", next: "d3_a", h: -5, s: 5, setT: "07:40", tag: "unhealthy" }
+                ]},
+            "d3_a": { bg: "class", time: "12:30", text: "【昼】抜き打ちの小テストがありました！", 
+                choices: [
+                    { text: "お昼休みに猛勉強して復習", next: "d3_e", h: -10, s: -10, setT: "12:30", tag: "active" },
+                    { text: "終わった事は忘れて友達と雑談", next: "d3_e", h: 5, s: 5, setT: "12:30", tag: "chill" },
+                    { text: "糖分補給（お菓子を食べる）", next: "d3_e", h: 5, s: 0, setT: "12:30", tag: "healthy" }
+                ]},
+            "d3_e": { bg: "commute", time: "16:00", text: "【夕】今日は部活・委員会がありません。フリーです。", 
+                choices: [
+                    { text: "カラオケでストレス発散！", next: "d3_n", h: 15, s: -10, setT: "18:00", tag: "active" },
+                    { text: "帰宅して自分の趣味に没頭する", next: "d3_n", h: 10, s: -5, setT: "17:00", tag: "chill" },
+                    { text: "帰りの電車で爆睡する", next: "d3_n", h: -5, s: 20, setT: "16:30", tag: "unhealthy" }
+                ]},
+            "d3_n": { bg: "room_n", time: "22:00", text: "【夜】明日はちょっと忙しい日です。", 
+                choices: [
+                    { text: "明日の準備をして早めに寝る", next: "d4_m", h: 10, s: 20, setT: "22:30", tag: "healthy" },
+                    { text: "ホットミルクを飲んで寝る", next: "d4_m", h: 15, s: 15, setT: "23:00", tag: "healthy" },
+                    { text: "ネットサーフィンが止まらない…", next: "d4_over", h: -10, s: -20, setT: "02:00", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "d4_over": { bg: "panic", day: "4日目(木)", time: "09:00", text: "<span style='color:red;'>【大寝坊！】悪い癖がついてきました。またしても大遅刻です！</span>", 
+                choices: [
+                    { text: "自転車で爆走する", next: "d4_a", h: -25, s: -5, setT: "09:30", tag: "active" },
+                    { text: "諦めの境地で歩く", next: "d4_a", h: -5, s: 0, setT: "10:00", tag: "chill" },
+                    { text: "朝ごはんだけは食べてから行く", next: "d4_a", h: 5, s: -5, setT: "10:15", tag: "unhealthy" }
+                ]},
+            "d4_m": { bg: "room_m", day: "4日目(木)", time: "07:00", text: "【朝】木曜日、少し疲れが見えてきました。", 
+                choices: [
+                    { text: "ラジオ体操で体をほぐす", next: "d4_a", h: 15, s: -5, setT: "07:30", tag: "healthy" },
+                    { text: "栄養ドリンクを流し込む", next: "d4_a", h: 10, s: -10, setT: "07:30", tag: "unhealthy" },
+                    { text: "ぼーっとしながら身支度する", next: "d4_a", h: -5, s: 5, setT: "07:45", tag: "chill" }
+                ]},
+            "d4_a": { bg: "class", time: "12:30", text: "【昼】購買のパンが大セール中！", 
+                choices: [
+                    { text: "菓子パンを3つ買って食べる", next: "d4_e", h: -15, s: 5, setT: "12:30", tag: "unhealthy" },
+                    { text: "バランスよくサンドイッチにする", next: "d4_e", h: 10, s: 0, setT: "12:30", tag: "healthy" },
+                    { text: "並ぶのが面倒なのでおにぎり持参", next: "d4_e", h: 5, s: 5, setT: "12:30", tag: "chill" }
+                ]},
+            "d4_e": { bg: "commute", time: "16:00", text: "【夕】急な雨が降ってきました。", 
+                choices: [
+                    { text: "傘がないので雨の中を走って帰る", next: "d4_n", h: -20, s: -10, setT: "16:30", tag: "active" },
+                    { text: "友達の傘に入れてもらう", next: "d4_n", h: 5, s: 0, setT: "17:00", tag: "chill" },
+                    { text: "雨宿りしながら本を読む", next: "d4_n", h: 0, s: 10, setT: "18:00", tag: "healthy" }
+                ]},
+            "d4_n": { bg: "room_n", time: "21:00", text: "【夜】明日はついに金曜日！", 
+                choices: [
+                    { text: "週末に向けてしっかり睡眠を取る", next: "d5_m", h: 10, s: 20, setT: "22:00", tag: "healthy" },
+                    { text: "明日のお弁当の仕込みを手伝う", next: "d5_m", h: 5, s: -5, setT: "23:00", tag: "healthy" },
+                    { text: "金曜前夜祭だ！とゲームを始める", next: "d5_over", h: -15, s: -20, setT: "03:00", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "d5_over": { bg: "panic", day: "5日目(金)", time: "09:00", text: "<span style='color:red;'>【大寝坊！】やってしまいました。金曜の朝から大失敗です！</span>", 
+                choices: [
+                    { text: "急いでタクシーを使う（お小遣い減）", next: "d5_a", h: -5, s: -5, setT: "09:30", tag: "chill" },
+                    { text: "駅まで全力ダッシュ", next: "d5_a", h: -20, s: -10, setT: "09:30", tag: "active" },
+                    { text: "現実逃避して二度寝する", next: "gameover_sleep", h: -50, s: -50, setT: "12:00", tag: "unhealthy" }
+                ]},
+            "d5_m": { bg: "commute", day: "5日目(金)", time: "07:00", text: "【朝】ついに金曜日！テンションが上がります。", 
+                choices: [
+                    { text: "元気よく「おはよう！」と登校", next: "d5_a", h: 10, s: -5, setT: "07:30", tag: "active" },
+                    { text: "週末の予定を考えながら登校", next: "d5_a", h: 5, s: 0, setT: "07:30", tag: "chill" },
+                    { text: "金曜の疲れで足取りが重い…", next: "d5_a", h: -5, s: 5, setT: "07:45", tag: "unhealthy" }
+                ]},
+            "d5_a": { bg: "class", time: "12:30", text: "【昼】今週最後の午後授業は、眠くなりやすい歴史です。", 
+                choices: [
+                    { text: "一番前の席で気合を入れて聞く", next: "d5_e", h: -10, s: -15, setT: "12:30", tag: "active" },
+                    { text: "背筋を伸ばしてこっそりストレッチ", next: "d5_e", h: 5, s: -5, setT: "12:30", tag: "healthy" },
+                    { text: "完全に夢の世界へ旅立つ", next: "d5_e", h: -5, s: 20, setT: "12:30", tag: "unhealthy" }
+                ]},
+            "d5_e": { bg: "class", time: "16:00", text: "【夕】1週間の授業がすべて終わりました！！", 
+                choices: [
+                    { text: "友達と打ち上げに遊びに行く！", next: "d5_n", h: 10, s: -15, setT: "19:00", tag: "active" },
+                    { text: "まっすぐ家に帰ってダラダラする", next: "d5_n", h: 0, s: 15, setT: "17:00", tag: "chill" },
+                    { text: "本屋に寄って気になる雑誌を買う", next: "d5_n", h: 5, s: 0, setT: "17:30", tag: "chill" }
+                ]},
+            "d5_n": { bg: "room_n", time: "22:00", text: "【夜】華の金曜日。明日は休みです。", 
+                choices: [
+                    { text: "休みでもリズムを崩さず寝る", next: "d6_m", h: 15, s: 20, setT: "22:30", tag: "healthy" },
+                    { text: "少しだけ夜更かしして映画を見る", next: "d6_m", h: 5, s: 5, setT: "00:00", tag: "chill" },
+                    { text: "朝までオールで遊び尽くす！！", next: "d6_over", h: -30, s: -40, setT: "05:00", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "d6_over": { bg: "panic", day: "6日目(土)", time: "14:00", text: "<span style='color:red;'>【大寝坊！】昼過ぎまで寝てしまい、貴重な休日が半分消滅しました…。</span>", 
+                choices: [
+                    { text: "急いで準備して外に出る", next: "d6_e", h: 5, s: 0, setT: "15:00", tag: "active" },
+                    { text: "そのまま夕方までゴロゴロする", next: "d6_e", h: -10, s: 10, setT: "16:00", tag: "unhealthy" },
+                    { text: "自己嫌悪に陥りながら部屋を掃除", next: "d6_e", h: 10, s: -5, setT: "15:30", tag: "healthy" }
+                ]},
+            "d6_m": { bg: "room_m", day: "6日目(土)", time: "08:00", text: "【朝】休日の朝です。どう過ごしますか？", 
+                choices: [
+                    { text: "朝ランニングに出かける", next: "d6_a", h: 25, s: -10, setT: "08:30", tag: "active" },
+                    { text: "ゆっくりコーヒーを飲む", next: "d6_a", h: 10, s: 5, setT: "09:00", tag: "chill" },
+                    { text: "午前中はずっとベッドの中", next: "d6_a", h: -5, s: 15, setT: "11:00", tag: "unhealthy" }
+                ]},
+            "d6_a": { bg: "commute", time: "13:00", text: "【昼】休日の午後の予定は？", 
+                choices: [
+                    { text: "街へショッピングに出かける", next: "d6_e", h: 15, s: -15, setT: "13:00", tag: "active" },
+                    { text: "家で溜まっていた課題を片付ける", next: "d6_e", h: -5, s: -5, setT: "13:00", tag: "healthy" },
+                    { text: "ポテチを食べながら動画マラソン", next: "d6_e", h: -15, s: 5, setT: "13:00", tag: "unhealthy" }
+                ]},
+            "d6_e": { bg: "room_n", time: "18:00", text: "【夕】夕食の時間です。休日のディナー！", 
+                choices: [
+                    { text: "家族と一緒に自炊して食べる", next: "d6_n", h: 20, s: 0, setT: "18:30", tag: "healthy" },
+                    { text: "ピザをデリバリーする！", next: "d6_n", h: -10, s: 5, setT: "19:00", tag: "unhealthy" },
+                    { text: "外食に出かける", next: "d6_n", h: 5, s: -5, setT: "19:00", tag: "active" }
+                ]},
+            "d6_n": { bg: "room_n", time: "22:00", text: "【夜】土曜の夜です。まだ明日も休み！", 
+                choices: [
+                    { text: "日曜に備えてぐっすり寝る", next: "d7_m", h: 15, s: 20, setT: "22:30", tag: "healthy" },
+                    { text: "趣味の時間をじっくり楽しむ", next: "d7_m", h: 5, s: 5, setT: "23:30", tag: "chill" },
+                    { text: "休前日だからと朝までゲーム", next: "d7_over", h: -20, s: -30, setT: "04:00", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "d7_over": { bg: "panic", day: "7日目(日)", time: "13:00", text: "<span style='color:red;'>【大寝坊！】また昼まで寝てしまいました。休みが終わってしまいます！</span>", 
+                choices: [
+                    { text: "後悔しながら急いで起きる", next: "d7_e", h: -5, s: 5, setT: "13:30", tag: "chill" },
+                    { text: "ヤケになってさらに寝る", next: "d7_e", h: -15, s: 15, setT: "15:00", tag: "unhealthy" },
+                    { text: "外の空気を吸いに散歩へ行く", next: "d7_e", h: 10, s: -5, setT: "14:00", tag: "active" }
+                ]},
+            "d7_m": { bg: "room_m", day: "7日目(日)", time: "08:00", text: "【朝】日曜日。シミュレーション最終日です。", 
+                choices: [
+                    { text: "部屋の掃除と洗濯をする", next: "d7_a", h: 15, s: -5, setT: "09:00", tag: "healthy" },
+                    { text: "ゆっくりブランチを楽しむ", next: "d7_a", h: 10, s: 5, setT: "10:00", tag: "chill" },
+                    { text: "ダラダラとスマホを見る", next: "d7_a", h: -5, s: -5, setT: "09:30", tag: "unhealthy" }
+                ]},
+            "d7_a": { bg: "room_m", time: "13:00", text: "【昼】明日は月曜日…。少し憂鬱な時間帯。", 
+                choices: [
+                    { text: "明日の準備を完璧に終わらせる", next: "d7_e", h: 10, s: -5, setT: "13:00", tag: "healthy" },
+                    { text: "現実逃避して遊びに出かける", next: "d7_e", h: 15, s: -15, setT: "13:00", tag: "active" },
+                    { text: "ソファーでゴロゴロし続ける", next: "d7_e", h: -10, s: 10, setT: "13:00", tag: "unhealthy" }
+                ]},
+            "d7_e": { bg: "room_n", time: "18:00", text: "【夕】最後の夕食です。", 
+                choices: [
+                    { text: "消化に良い和食を食べる", next: "d7_n", h: 20, s: 5, setT: "18:30", tag: "healthy" },
+                    { text: "ガッツリ焼肉でスタミナをつける", next: "d7_n", h: 15, s: -5, setT: "18:30", tag: "active" },
+                    { text: "お腹が空いてないのでお菓子だけ", next: "d7_n", h: -20, s: 0, setT: "18:30", tag: "unhealthy" }
+                ]},
+            "d7_n": { bg: "room_n", time: "21:00", text: "【夜】7日間の総決算。明日の朝からまた日常が始まります。", 
+                choices: [
+                    { text: "お風呂に入って完璧な時間に寝る", next: "end", h: 20, s: 20, setT: "22:00", tag: "healthy" },
+                    { text: "1週間の振り返りをしてから寝る", next: "end", h: 10, s: 15, setT: "22:30", tag: "chill" },
+                    { text: "最後くらい夜更かししてやる！", next: "gameover_sleep", h: -30, s: -30, setT: "02:00", isStayUp: true, tag: "unhealthy" }
+                ]},
+
+            "gameover_sleep": { bg: "panic", text: "<span style='color:red; font-size: 30px;'>【 GAME OVER 】</span><br><br>睡眠不足の限界を突破して倒れました…。<br>1週間の努力が水の泡です！", 
+                choices: [{ text: "最初からやり直す", next: "intro" }]},
+                
+            "end": { bg: "room_m", text: "", choices: [] } 
+        };
+
+        // --- 【削除用】デバッグ用スキップ関数 ---
+        function debugSkip(targetDay) {
+            const sceneKey = `d${targetDay}_m`;
+            if (story[sceneKey]) {
+                loadScene(sceneKey);
+                alert(`${targetDay}日目へスキップしました`);
+            } else {
+                alert(`${targetDay}日目の開始シーンが見つかりません`);
+            }
+        }
+        // ------------------------------------
+
+        function changeBackground(bgKey) {
+            const bgValue = backgrounds[bgKey] || backgrounds["room_m"];
+            const l1 = document.getElementById("bg-layer-1");
+            const l2 = document.getElementById("bg-layer-2");
+            if (currentBgLayer === 1) {
+                l2.style.backgroundImage = bgValue;
+                l2.style.opacity = 1; l1.style.opacity = 0;
+                currentBgLayer = 2;
+            } else {
+                l1.style.backgroundImage = bgValue;
+                l1.style.opacity = 1; l2.style.opacity = 0;
+                currentBgLayer = 1;
+            }
+        }
+
+        function triggerFlash(type) {
+            const flash = document.getElementById("flash-layer");
+            flash.className = ""; void flash.offsetWidth; flash.classList.add(`flash-${type}`);
+        }
+
+        function shakeScreen() {
+            const body = document.body;
+            body.classList.remove("shake-screen"); void body.offsetWidth; body.classList.add("shake-screen");
+        }
+
+        function showFloatingNum(value, elementId) {
+            if (!value) return;
+            const target = document.getElementById(elementId);
+            const rect = target.getBoundingClientRect();
+            const numEl = document.createElement("div");
+            numEl.className = `floating-num ${value > 0 ? 'num-plus' : 'num-minus'}`;
+            numEl.innerText = value > 0 ? `+${value}` : value;
+            numEl.style.left = (rect.left + Math.random() * 50) + "px";
+            numEl.style.top = (rect.top + 20) + "px";
+            document.body.appendChild(numEl);
+            setTimeout(() => numEl.remove(), 1200);
+        }
+
+        function updateTrivia() {
+            document.getElementById("trivia-text").innerHTML = triviaList[Math.floor(Math.random() * triviaList.length)];
+            const ui = document.getElementById("trivia-ui");
+            ui.style.animation = 'none'; void ui.offsetWidth; ui.style.animation = 'slideInRight 0.5s forwards';
+        }
+
+        function useEnergyDrink() {
+            if (!hasEnergyDrink) return;
+            hasEnergyDrink = false;
+            document.getElementById("energy-btn").style.opacity = "0.3";
+            document.getElementById("energy-btn").style.pointerEvents = "none";
+            triggerFlash("energy"); shakeScreen();
+            health = Math.min(100, health + 40); sleep = Math.max(0, sleep - 30);
+            showFloatingNum(40, "health-bar"); showFloatingNum(-30, "sleep-bar");
+            const tArea = document.getElementById("text-area");
+            tArea.innerHTML = `<span style="color:#fbc02d; font-size:32px; font-weight:bold;">⚡ エナジーチャージ！ ⚡</span><br><br>強烈な眠気が後で襲ってきそうだ…！<br><hr><br>` + tArea.innerHTML;
+            updateUI();
+        }
+
+        function loadScene(sceneKey) {
+            if (sceneKey === "intro") {
+                health = 50; sleep = 40; day = "1日目(月)"; time = "00:00";
+                tagCounts = { healthy: 0, unhealthy: 0, active: 0, chill: 0 };
+                hasEnergyDrink = true;
+                document.getElementById("energy-btn").style.opacity = "1";
+                document.getElementById("energy-btn").style.pointerEvents = "auto";
+            }
+            const data = story[sceneKey];
+            if (!data) return;
+            if (data.bg) changeBackground(data.bg);
+            if (sceneKey.includes("_over") || sceneKey === "gameover_sleep") { triggerFlash("red"); shakeScreen(); }
+            if (sceneKey === "end") { showResults(); return; }
+            const panel = document.getElementById("main-panel");
+            panel.classList.remove("scene-enter"); void panel.offsetWidth; panel.classList.add("scene-enter");
+            if (data.day) day = data.day;
+            if (data.time) time = data.time;
+            updateUI(); updateTrivia();
+            document.getElementById("text-area").innerHTML = data.text;
+            const bArea = document.getElementById("button-area");
+            bArea.innerHTML = "";
+            data.choices.forEach(c => {
+                const btn = document.createElement("button");
+                btn.innerHTML = c.text;
+                btn.onclick = () => processChoice(c);
+                bArea.appendChild(btn);
+            });
+        }
+
+        function processChoice(c) {
+            if (sleep <= 0 && c.isStayUp) { loadScene("gameover_sleep"); return; }
+            if (c.tag) tagCounts[c.tag]++;
+            if (c.h) { health = Math.max(0, Math.min(100, health + c.h)); showFloatingNum(c.h, "health-bar"); }
+            if (c.s) { sleep = Math.max(0, Math.min(100, sleep + c.s)); showFloatingNum(c.s, "sleep-bar"); }
+            if (c.setT) time = c.setT;
+            updateUI();
+            setTimeout(() => loadScene(c.next), 300);
+        }
+
+        function updateUI() {
+            document.getElementById("health-bar").style.width = health + "%";
+            document.getElementById("sleep-bar").style.width = sleep + "%";
+            document.getElementById("clock-display").innerHTML = `${day} ${time}`;
+        }
+
+        function showResults() {
+            const score = health + sleep;
+            const isHealthy = tagCounts.healthy >= tagCounts.unhealthy;
+            const isActive = tagCounts.active >= tagCounts.chill;
+            let typeName = "", typeDesc = "";
+            if (isHealthy && isActive) { typeName = "🔥 アクティブ健康マスター"; typeDesc = "運動も睡眠もバッチリ！理想的な健康生活を送れるポテンシャルの持ち主です。"; }
+            else if (isHealthy && !isActive) { typeName = "🍵 おだやか健康志向"; typeDesc = "無理せず自分のペースで健康を保つタイプ。安定した生活リズムを持っています。"; }
+            else if (!isHealthy && isActive) { typeName = "⚡ 体力まかせの特攻隊長"; typeDesc = "体力はあるものの、無理をしがち。睡眠不足でいつか倒れないように注意！"; }
+            else { typeName = "👻 省エネ夜更かしインドア"; typeDesc = "動くのが面倒で夜更かししがち。まずは少しだけ早く寝ることから始めましょう。"; }
+            const panel = document.getElementById("main-panel");
+            panel.classList.remove("scene-enter"); void panel.offsetWidth; panel.classList.add("scene-enter");
+            document.getElementById("text-area").innerHTML = `<h2>7日間シミュレーション完了！</h2><div style="background:#f4f7f6; padding:20px; border-radius:15px; margin-bottom:20px; border-left:8px solid #2e7d32;"><h3 style="color:#2e7d32; margin-top:0;">📊 あなたの健康志向タイプ</h3><p style="font-size:28px; font-weight:bold; color:#d32f2f; margin:10px 0;">${typeName}</p><p style="font-size:16px; font-weight:normal;">${typeDesc}</p></div><h3>最終スコア: <span style="font-size:40px; color:#1976d2;">${score}</span> pt</h3><p>（健康度 ${health} + 睡眠 ${sleep}）</p><input type="text" id="playerName" class="form-input" placeholder="ランキング用の名前を入力" maxlength="10">`;
+            document.getElementById("button-area").innerHTML = `<button onclick="registerRanking(${score})">スコアを登録してランキングを見る</button>`;
+        }
+
+        function registerRanking(score) {
+            let name = document.getElementById("playerName").value || "名無しの学生";
+            let ranking = JSON.parse(localStorage.getItem("global-health-ranking") || "[]");
+            ranking.push({ name: name, score: score });
+            ranking.sort((a, b) => b.score - a.score);
+            ranking = ranking.slice(0, 5); 
+            localStorage.setItem("global-health-ranking", JSON.stringify(ranking));
+            let html = `<h2>🏆 オンラインランキング (予定)</h2><p style=\"font-size:14px; color:#666;\">※現在はブラウザ内のシミュレーション環境です</p><table style=\"width:100%; font-size:20px; border-collapse: collapse; margin-top:20px;\"><tr style=\"background:#e0e0e0; border-bottom:2px solid #ccc;\"><th style=\"padding:15px;\">順位</th><th>プレイヤー名</th><th>スコア</th></tr>`;
+            ranking.forEach((r, idx) => {
+                let isCurrent = (r.name === name && r.score === score) ? "background:#fff9c4; font-weight:bold;" : "";
+                html += `<tr style=\"border-bottom:1px solid #ddd; ${isCurrent}\"><td style=\"padding:15px;\">${idx + 1}</td><td>${r.name}</td><td style=\"color:#1976d2; font-weight:bold;\">${r.score} pt</td></tr>`;
+            });
+            html += `</table>`;
+            document.getElementById("text-area").innerHTML = html;
+            document.getElementById("button-area").innerHTML = `<button onclick="loadScene('intro')">もう一度プレイする</button>`;
+        }
+
+        loadScene("intro");
+    </script>
+</body>
+</html>
